@@ -83,6 +83,82 @@ function connectWS() {
                     "update_count": (apiData.update_count || 0) + 1
                 };
                 
+                // Lưu lịch sử
+                history.push({
+                    "phien": currentSessionId,
+                    "xuc_xac_1": d1,
+                    "xuc_xac_2": d2,
+                    "xuc_xac_3": d3,
+                    "tong": total,
+                    "ket_qua": result
+                });
+                if (history.length > 15) history.shift();
+                
+                console.log(`#${currentSessionId} | [${d1},${d2},${d3}] = ${total} | ${result}`);
+                currentSessionId = null;
+            }
+        } catch (e) {}
+    });
+
+    ws.on('close', () => {
+        console.log('[🔌] Reconnecting...');
+        clearInterval(pingInterval);
+        setTimeout(connectWS, 3000);
+    });
+
+    ws.on('error', (err) => {
+        console.error('[❌]', err.message);
+        ws.close();
+    });
+}
+
+// Endpoint chính
+app.get('/api/sunwin', (req, res) => {
+    res.json(apiData);
+});
+
+// Endpoint lịch sử
+app.get('/api/sunwin/history', (req, res) => {
+    res.json({
+        "current": apiData,
+        "lich_su_phien": history
+    });
+});
+
+// Trang chủ
+app.get('/', (req, res) => {
+    res.json({
+        "api": "/api/sunwin",
+        "history": "/api/sunwin/history",
+        "status": ws && ws.readyState === WebSocket.OPEN ? "connected" : "disconnected"
+    });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server port ${PORT}`);
+    connectWS();
+});            const data = JSON.parse(message);
+            if (!Array.isArray(data) || typeof data[1] !== 'object') return;
+
+            const { cmd, sid, d1, d2, d3, gBB } = data[1];
+
+            if (cmd === 1008 && sid) currentSessionId = sid;
+
+            if (cmd === 1003 && gBB && d1 && d2 && d3) {
+                const total = d1 + d2 + d3;
+                const result = (total > 10) ? "Tài" : "Xỉu";
+
+                apiData = {
+                    "Phien": currentSessionId,
+                    "Xuc_xac_1": d1,
+                    "Xuc_xac_2": d2,
+                    "Xuc_xac_3": d3,
+                    "Tong": total,
+                    "Ket_qua": result,
+                    "server_time": new Date().toISOString(),
+                    "update_count": (apiData.update_count || 0) + 1
+                };
+                
                 // Lưu lịch sử 15 phiên
                 history.push({
                     "phien": currentSessionId,
